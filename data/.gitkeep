@@ -1,0 +1,3 @@
+# Створити порожню папку data з .gitkeep
+mkdir -p data
+touch data/.gitkeep

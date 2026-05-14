@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="uk">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IoT Anomaly Detection System</title>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%);
+            min-height: 100vh;
+            color: #fff;
+        }
+
+        .header {
+            background: rgba(0, 0, 0, 0.5);
+            padding: 20px;
+            text-align: center;
+            border-bottom: 1px solid #00ff88;
+        }
+
+        .header h1 {
+            color: #00ff88;
+            font-size: 28px;
+        }
+
+        .header p {
+            color: #aaa;
+            margin-top: 5px;
+        }
+
+        .stats-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 15px;
+            padding: 20px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            transition: transform 0.3s;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-3px);
+        }
+
+        .stat-value {
+            font-size: 32px;
+            font-weight: bold;
+            color: #00ff88;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: #aaa;
+            margin-top: 8px;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            padding: 15px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 10px 25px;
+            font-size: 14px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: bold;
+        }
+
+        .btn-start {
+            background: #00ff88;
+            color: #1a1a2e;
+        }
+
+        .btn-start:hover {
+            background: #00cc6a;
+            transform: scale(1.02);
+        }
+
+        .btn-stop {
+            background: #ff4444;
+            color: white;
+        }
+
+        .btn-stop:hover {
+            background: #cc0000;
+        }
+
+        .btn-clear {
+            background: #ff8800;
+            color: white;
+        }
+
+        .btn-refresh {
+            background: #3498db;
+            color: white;
+        }
+
+        .main-container {
+            display: grid;
+            grid-template-columns: 1fr 320px;
+            gap: 15px;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 15px;
+        }
+
+        .alerts-container {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            padding: 15px;
+            max-height: 60vh;
+            overflow-y: auto;
+        }
+
+        .alerts-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #444;
+            position: sticky;
+            top: 0;
+            background: rgba(0, 0, 0, 0.5);
+        }
+
+        .alert-card {
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 8px;
+            transition: all 0.2s;
+            cursor: pointer;
+            border-left: 3px solid #ff4444;
+        }
+
+        .alert-card:hover {
+            background: rgba(255, 255, 255, 0.15);
+            transform: translateX(3px);
+        }
+
+        .alert-card.normal {
+            border-left-color: #00ff88;
+        }
+
+        .alert-card.viewed {
+            opacity: 0.5;
+        }
+
+        .alert-time {
+            font-size: 10px;
+            color: #888;
+        }
+
+        .alert-type {
+            font-size: 14px;
+            font-weight: bold;
+            margin-top: 4px;
+        }
+
+        .alert-type.attack {
+            color: #ff4444;
+        }
+
+        .alert-type.normal {
+            color: #00ff88;
+        }
+
+        .alert-details {
+            display: flex;
+            gap: 12px;
+            margin-top: 8px;
+            font-size: 10px;
+            color: #aaa;
+            flex-wrap: wrap;
+        }
+
+        .confidence-high {
+            color: #00ff88;
+        }
+
+        .confidence-medium {
+            color: #ffaa00;
+        }
+
+        .confidence-low {
+            color: #ff4444;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 6px;
+        }
+
+        .status-running {
+            background: #00ff88;
+            box-shadow: 0 0 5px #00ff88;
+            animation: pulse 1s infinite;
+        }
+
+        .status-stopped {
+            background: #ff4444;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.5;
+            }
+        }
+
+        .chart-container {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            padding: 15px;
+        }
+
+        canvas {
+            max-height: 200px;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 30px;
+            color: #888;
+        }
+
+        /* МОДАЛЬНЕ ВІКНО */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(5px);
+        }
+
+        .modal-content {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            margin: 5% auto;
+            padding: 0;
+            width: 90%;
+            max-width: 650px;
+            border-radius: 12px;
+            border: 1px solid #00ff88;
+            box-shadow: 0 0 30px rgba(0, 255, 136, 0.2);
+            animation: modalFadeIn 0.3s;
+        }
+
+        @keyframes modalFadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(-30px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .modal-header {
+            padding: 15px 20px;
+            background: rgba(0, 0, 0, 0.5);
+            border-bottom: 1px solid #00ff88;
+            border-radius: 12px 12px 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-header h2 {
+            color: #00ff88;
+            font-size: 18px;
+        }
+
+        .close-modal {
+            color: #aaa;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .close-modal:hover {
+            color: #ff4444;
+        }
+
+        .modal-body {
+            padding: 20px;
+            max-height: 60vh;
+            overflow-y: auto;
+        }
+
+        .detail-section {
+            margin-bottom: 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            padding: 12px;
+        }
+
+        .detail-section h3 {
+            color: #00ff88;
+            font-size: 14px;
+            margin-bottom: 10px;
+            border-left: 2px solid #00ff88;
+            padding-left: 10px;
+        }
+
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            font-size: 13px;
+        }
+
+        .detail-label {
+            color: #aaa;
+            font-weight: normal;
+        }
+
+        .detail-value {
+            color: #fff;
+            font-family: monospace;
+        }
+
+        .feature-bars {
+            margin-top: 10px;
+        }
+
+        .feature-bar {
+            margin-bottom: 8px;
+        }
+
+        .feature-bar-label {
+            font-size: 11px;
+            color: #aaa;
+            margin-bottom: 3px;
+        }
+
+        .feature-bar-bg {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            height: 20px;
+            overflow: hidden;
+        }
+
+        .feature-bar-fill {
+            background: linear-gradient(90deg, #00ff88, #00cc6a);
+            height: 100%;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding-right: 8px;
+            font-size: 10px;
+            color: #1a1a2e;
+            font-weight: bold;
+        }
+
+        .risk-high {
+            color: #ff4444;
+        }
+
+        .risk-medium {
+            color: #ffaa00;
+        }
+
+        .risk-low {
+            color: #00ff88;
+        }
+
+        .modal-footer {
+            padding: 12px 20px;
+            background: rgba(0, 0, 0, 0.5);
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 0 0 12px 12px;
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        .btn-modal {
+            padding: 8px 16px;
+            font-size: 12px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid #444;
+            border-radius: 4px;
+            color: #fff;
+            cursor: pointer;
+        }
+
+        .btn-modal:hover {
+            background: #00ff88;
+            color: #1a1a2e;
+        }
+
+        @media (max-width: 768px) {
+            .main-container {
+                grid-template-columns: 1fr;
+            }
+
+            .stats-container {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .modal-content {
+                width: 95%;
+                margin: 10% auto;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="header">
+        <h1>🛡️ IoT Anomaly Detection System</h1>
+        <p>Hybrid detection: Isolation Forest + Autoencoder + Random Forest</p>
+    </div>
+
+    <div class="stats-container">
+        <div class="stat-card">
+            <div class="stat-value" id="totalAlerts">0</div>
+            <div class="stat-label">Total Alerts</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" id="unviewedAlerts">0</div>
+            <div class="stat-label">Unviewed</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" id="avgConfidence">0%</div>
+            <div class="stat-label">Avg Confidence</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" id="lastHour">0</div>
+            <div class="stat-label">Last Hour</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" id="simStatus"><span class="status-indicator status-stopped"></span>Stopped</div>
+            <div class="stat-label">Status</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" id="connectionStatus">🔌</div>
+            <div class="stat-label">WebSocket</div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <h3>Select Mode:</h3>
+        <button class="btn btn-sim" onclick="startSimulation()">🎮 Simulation Mode</button>
+        <button class="btn btn-real" onclick="startRealtime()">🌐 Real-Time Mode</button>
+        <button class="btn btn-stop" onclick="stopDetection()">⏹ Stop</button>
+        <button class="btn btn-clear" onclick="clearAlerts()">🗑 Clear</button>
+    </div>
+
+    <div class="main-container">
+        <div class="alerts-container">
+            <div class="alerts-header">
+                <h3>🚨 Recent Alerts</h3><span id="alertCount">0 alerts</span>
+            </div>
+            <div id="alertsList">
+                <div class="empty-state">No alerts. Click "Start Detection" to begin.</div>
+            </div>
+        </div>
+
+        <div>
+            <div class="chart-container">
+                <h3>📊 Top Attack Types</h3><canvas id="attackChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНЕ ВІКНО -->
+    <div id="alertModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>🔍 <span id="modalAttackType">Attack Details</span></h2>
+                <span class="close-modal" onclick="closeModal()">&times;</span>
+            </div>
+            <div class="modal-body" id="modalBody">
+                <!-- Динамічний вміст -->
+            </div>
+            <div class="modal-footer">
+                <button class="btn-modal" onclick="markCurrentViewed()">✓ Mark as viewed</button>
+                <button class="btn-modal" onclick="closeModal()">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const socket = io();
+        let attackChart = null;
+        let currentAlertId = null;
+
+        socket.on('connect', function () {
+            document.getElementById('connectionStatus').innerHTML = '🟢 Connected';
+            document.getElementById('connectionStatus').style.color = '#00ff88';
+        });
+
+        socket.on('disconnect', function () {
+            document.getElementById('connectionStatus').innerHTML = '🔴 Disconnected';
+            document.getElementById('connectionStatus').style.color = '#ff4444';
+        });
+
+        socket.on('new_alert', function (alert) {
+            addAlertToTop(alert);
+            updateStats();
+        });
+
+        socket.on('stats_update', function (stats) {
+            updateStatsDisplay(stats);
+            updateChart(stats);
+        });
+
+        function updateStats() { fetch('/api/stats').then(r => r.json()).then(s => { updateStatsDisplay(s); updateChart(s); }); }
+
+        function updateStatsDisplay(stats) {
+            document.getElementById('totalAlerts').textContent = stats.total_alerts || 0;
+            document.getElementById('unviewedAlerts').textContent = stats.unviewed_alerts || 0;
+            document.getElementById('avgConfidence').textContent = Math.round((stats.avg_confidence || 0) * 100) + '%';
+            document.getElementById('lastHour').textContent = stats.last_hour || 0;
+            document.getElementById('alertCount').textContent = stats.total_alerts + ' alerts';
+        }
+
+        function updateChart(stats) {
+            if (!attackChart && stats.top_attacks) {
+                const ctx = document.getElementById('attackChart').getContext('2d');
+                attackChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: { labels: stats.top_attacks.map(a => a.type), datasets: [{ label: 'Detections', data: stats.top_attacks.map(a => a.count), backgroundColor: 'rgba(255, 68, 68, 0.6)', borderColor: '#ff4444', borderWidth: 1 }] },
+                    options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { labels: { color: '#fff' } } } }
+                });
+            } else if (attackChart && stats.top_attacks) {
+                attackChart.data.labels = stats.top_attacks.map(a => a.type);
+                attackChart.data.datasets[0].data = stats.top_attacks.map(a => a.count);
+                attackChart.update();
+            }
+        }
+
+        function startSimulation() {
+            fetch('/api/start_simulation', { method: 'POST' })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.status === 'started') {
+                        document.getElementById('simStatus').innerHTML = '<span class="status-indicator status-running"></span>Simulation';
+                    }
+                });
+        }
+
+        function startRealtime() {
+            const interface = prompt('Enter network interface (wlp4s0, eth0, etc.)', 'wlp4s0');
+            fetch('/api/start_realtime', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ interface: interface })
+            })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.status === 'started') {
+                        document.getElementById('simStatus').innerHTML = '<span class="status-indicator status-running"></span>Real-Time';
+                    } else if (data.status === 'error' && data.message.includes('Permission')) {
+                        alert('Real-time mode requires sudo! Run: sudo python web/realtime_web.py');
+                    }
+                });
+        }
+
+        function stopDetection() {
+            fetch('/api/stop', { method: 'POST' })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.status === 'stopped') {
+                        document.getElementById('simStatus').innerHTML = '<span class="status-indicator status-stopped"></span>Stopped';
+                    }
+                });
+        }
+
+        function stopSimulation() {
+            fetch('/api/stop', { method: 'POST' }).then(r => r.json()).then(data => {
+                if (data.status === 'stopped') document.getElementById('simStatus').innerHTML = '<span class="status-indicator status-stopped"></span>Stopped';
+            });
+        }
+
+        function clearAlerts() { if (confirm('Clear all alerts?')) fetch('/api/clear', { method: 'POST' }).then(() => refreshAlerts()); }
+
+        function refreshAlerts() {
+            fetch('/api/alerts?limit=100').then(r => r.json()).then(alerts => {
+                const container = document.getElementById('alertsList');
+                container.innerHTML = '';
+                if (alerts.length === 0) container.innerHTML = '<div class="empty-state">No alerts yet.</div>';
+                else alerts.forEach(alert => addAlertToList(alert));
+                updateStats();
+            });
+        }
+
+        function addAlertToTop(alert) {
+            const container = document.getElementById('alertsList');
+            const alertDiv = createAlertElement(alert);
+            container.insertBefore(alertDiv, container.firstChild);
+            if (container.children.length > 150) container.removeChild(container.lastChild);
+        }
+
+        function addAlertToList(alert) {
+            const container = document.getElementById('alertsList');
+            container.appendChild(createAlertElement(alert));
+        }
+
+        function createAlertElement(alert) {
+            const div = document.createElement('div');
+            const isAttack = alert.attack_type !== "NORMAL";
+            div.className = `alert-card ${!isAttack ? 'normal' : ''} ${alert.is_viewed ? 'viewed' : ''}`;
+            div.onclick = () => showModal(alert);
+
+            const confidenceClass = alert.confidence > 0.8 ? 'confidence-high' : (alert.confidence > 0.5 ? 'confidence-medium' : 'confidence-low');
+            div.innerHTML = `
+                <div class="alert-time">${new Date(alert.timestamp).toLocaleString()}</div>
+                <div class="alert-type ${isAttack ? 'attack' : 'normal'}">${isAttack ? '🚨' : '✅'} ${alert.attack_type}</div>
+                <div class="alert-details">
+                    <span>Confidence: <span class="${confidenceClass}">${Math.round(alert.confidence * 100)}%</span></span>
+                    <span>Latency: ${alert.latency_ms}ms</span>
+                    <span>Stage: ${alert.stage}</span>
+                </div>
+            `;
+            return div;
+        }
+
+        function showModal(alert) {
+            currentAlertId = alert.id;
+            const isAttack = alert.attack_type !== "NORMAL";
+            const riskLevel = alert.confidence > 0.9 ? 'CRITICAL' : (alert.confidence > 0.7 ? 'HIGH' : (alert.confidence > 0.5 ? 'MEDIUM' : 'LOW'));
+            const riskClass = alert.confidence > 0.8 ? 'risk-high' : (alert.confidence > 0.5 ? 'risk-medium' : 'risk-low');
+
+            document.getElementById('modalAttackType').innerHTML = `${isAttack ? '🚨' : '✅'} ${alert.attack_type}`;
+
+            // Особливості (features)
+            const features = alert.features || [0, 0, 0, 0, 0];
+            const featureNames = ['📦 Packet Count', '💾 Data Volume', '⏱️ Mean IAT', '🔌 Connections', '⏰ Session Duration'];
+            const featureMax = [15, 12, 2, 50, 15];
+
+            let featuresHtml = '<div class="feature-bars">';
+            for (let i = 0; i < features.length; i++) {
+                const percent = Math.min(100, (features[i] / featureMax[i]) * 100);
+                featuresHtml += `
+                    <div class="feature-bar">
+                        <div class="feature-bar-label">${featureNames[i]}</div>
+                        <div class="feature-bar-bg">
+                            <div class="feature-bar-fill" style="width: ${percent}%">${features[i].toFixed(2)}</div>
+                        </div>
+                    </div>
+                `;
+            }
+            featuresHtml += '</div>';
+
+            document.getElementById('modalBody').innerHTML = `
+                <div class="detail-section">
+                    <h3>📋 Basic Information</h3>
+                    <div class="detail-row"><span class="detail-label">Attack Type:</span><span class="detail-value">${alert.attack_type}</span></div>
+                    <div class="detail-row"><span class="detail-label">Detection Stage:</span><span class="detail-value">${alert.stage}</span></div>
+                    <div class="detail-row"><span class="detail-label">Confidence:</span><span class="detail-value ${riskClass}">${Math.round(alert.confidence * 100)}% (${riskLevel})</span></div>
+                    <div class="detail-row"><span class="detail-label">Detection Latency:</span><span class="detail-value">${alert.latency_ms} ms</span></div>
+                    <div class="detail-row"><span class="detail-label">Timestamp:</span><span class="detail-value">${new Date(alert.timestamp).toLocaleString()}</span></div>
+                    <div class="detail-row"><span class="detail-label">Alert ID:</span><span class="detail-value">#${alert.id}</span></div>
+                </div>
+                
+                <div class="detail-section">
+                    <h3>🌐 Network Details</h3>
+                    <div class="detail-row"><span class="detail-label">Source IP:</span><span class="detail-value">${alert.src_ip || 'N/A'}</span></div>
+                    <div class="detail-row"><span class="detail-label">Destination IP:</span><span class="detail-value">${alert.dst_ip || 'N/A'}</span></div>
+                </div>
+                
+                <div class="detail-section">
+                    <h3>📊 Feature Analysis (5-dimensional vector)</h3>
+                    ${featuresHtml}
+                </div>
+                
+                <div class="detail-section">
+                    <h3>💡 Explanation</h3>
+                    <div class="detail-row"><span class="detail-label">Why detected:</span><span class="detail-value">${getExplanation(alert)}</span></div>
+                    <div class="detail-row"><span class="detail-label">Recommended action:</span><span class="detail-value">${getRecommendation(alert)}</span></div>
+                </div>
+            `;
+
+            document.getElementById('alertModal').style.display = 'block';
+
+            // Позначаємо як переглянуте якщо ще не позначено
+            if (!alert.is_viewed) { markAsViewed(alert.id); alert.is_viewed = true; }
+        }
+
+        function getExplanation(alert) {
+            const features = alert.features || [0, 0, 0, 0, 0];
+            const explanations = [];
+            if (features[0] > 10) explanations.push('Unusual packet count');
+            if (features[1] > 8) explanations.push('Abnormal data volume');
+            if (features[2] < 0.1 && features[2] > 0) explanations.push('Very short packet intervals (flood pattern)');
+            if (features[3] > 15) explanations.push('Too many concurrent connections');
+            if (alert.stage === 'ae_anomaly') explanations.push('Autoencoder detected zero-day pattern');
+            if (alert.stage === 'if_anomaly') explanations.push('Isolation Forest flagged as outlier');
+            return explanations.length ? explanations.join('; ') : 'Anomaly detected by hybrid system';
+        }
+
+        function getRecommendation(alert) {
+            if (alert.attack_type.includes('Zero-day')) return 'Block source IP and investigate network logs';
+            if (alert.attack_type.includes('DDoS') || alert.attack_type.includes('Flood')) return 'Enable rate limiting and DDoS protection';
+            if (alert.attack_type.includes('Port')) return 'Run vulnerability scan on this host';
+            if (alert.attack_type.includes('Exfiltration')) return 'Check for data leaks, review outbound traffic';
+            return 'Review alert details and update firewall rules if needed';
+        }
+
+        function closeModal() { document.getElementById('alertModal').style.display = 'none'; currentAlertId = null; }
+
+        function markCurrentViewed() { if (currentAlertId) markAsViewed(currentAlertId); }
+
+        function markAsViewed(alertId) {
+            fetch(`/api/mark_viewed/${alertId}`, { method: 'POST' }).then(() => refreshAlerts());
+        }
+
+        window.onclick = function (event) { if (event.target == document.getElementById('alertModal')) closeModal(); }
+
+        refreshAlerts();
+    </script>
+</body>
+
+</html>

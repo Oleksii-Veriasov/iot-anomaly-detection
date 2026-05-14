@@ -1,0 +1,216 @@
+# ====================================================
+# IoT Anomaly Detection System - .gitignore
+# ====================================================
+
+# -------------------- Data --------------------
+# Dataset files (too large for Git)
+data/*
+!data/README.md
+!data/.gitkeep
+*.csv
+*.pcap
+*.pcapng
+*.pcap.gz
+*.json
+*.parquet
+
+
+# -------------------- Models --------------------
+# Trained models (can be regenerated)
+models/
+*.pkl
+*.keras
+*.h5
+*.hdf5
+*.pb
+*.onnx
+*.tflite
+
+# -------------------- Database --------------------
+# SQLite databases
+database/
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+
+# -------------------- Logs --------------------
+# System logs
+logs/
+*.log
+*.log.*
+*.out
+*.err
+
+# -------------------- Virtual Environment --------------------
+# Python virtual environment
+.venv/
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+.virtualenv/
+
+# -------------------- Python Cache --------------------
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.pyd
+
+# Distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# -------------------- IDE --------------------
+# PyCharm
+.idea/
+*.iml
+.pycharm_helpers/
+
+# VS Code
+.vscode/
+*.code-workspace
+.history/
+
+# Sublime Text
+*.sublime-project
+*.sublime-workspace
+
+# Vim
+*.swp
+*.swo
+*~
+.~*
+
+# Emacs
+*~
+\#*\#
+.\#*
+
+# -------------------- Jupyter --------------------
+# Notebooks
+.ipynb_checkpoints/
+*.ipynb
+*/.ipynb_checkpoints/
+
+# -------------------- Testing --------------------
+# pytest
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.tox/*
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+.pytest_cache/
+
+# -------------------- Environment --------------------
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Credentials
+*.key
+*.pem
+*.crt
+*.p12
+secrets/
+credentials/
+.keys/
+
+# -------------------- OS --------------------
+# macOS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+*.bak
+*.tmp
+*.temp
+*.swp
+*.swo
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.cab
+*.msi
+*.msm
+*.msp
+
+# Linux
+.directory
+*.orig
+*.rej
+*.old
+
+# -------------------- Flask --------------------
+# Flask instance
+instance/
+.webassets-cache
+
+# Flask-SocketIO
+socketio/
+
+# -------------------- Documentation --------------------
+# Documentation builds
+docs/_build/
+site/
+_site/
+.mkdocs/
+
+# -------------------- Backup --------------------
+# Backup files
+*.bak
+*.backup
+*.old
+*.orig
+*.rej
+*.save
+*.sav
+*~
+
+# -------------------- Temporary --------------------
+# Temporary files
+tmp/
+temp/
+*.tmp
+*.temp
+*.cache
+.cache/
+.cache/*
+*.lock
+package-lock.json
+yarn.lock
